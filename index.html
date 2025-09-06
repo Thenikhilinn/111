@@ -1,0 +1,543 @@
+<!DOCTYPE html><html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WinGo 30s – Demo (No Real Money)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { inter: ["Inter", "ui-sans-serif", "system-ui"] },
+          colors: {
+            bgdark: "#0b0f1a",
+            card: "#121829",
+            accent: "#8b5cf6",
+            redc: "#ef4444",
+            greenc: "#22c55e",
+            violetc: "#8b5cf6"
+          },
+          boxShadow: {
+            soft: "0 10px 30px rgba(0,0,0,0.25)",
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    html, body { height: 100%; }
+    .glass { backdrop-filter: blur(10px); background: rgba(255,255,255,0.04); }
+    .no-scrollbar::-webkit-scrollbar { display:none; }
+    .chip { @apply inline-flex items-center justify-center rounded-full px-3 py-1 text-sm font-semibold border transition; }
+    .btn { @apply rounded-2xl px-4 py-2 font-semibold transition shadow-soft; }
+  </style>
+</head>
+<body class="bg-bgdark text-slate-100 font-inter">
+  <div class="max-w-7xl mx-auto p-4 sm:p-6">
+    <!-- Header -->
+    <header class="flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-card grid place-items-center shadow-soft">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 2l2.39 4.84L20 8l-4 3.9.95 5.54L12 15.77 7.05 17.44 8 11.9 4 8l5.61-1.16L12 2z" stroke="#8b5cf6" stroke-width="1.5" fill="none"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">WinGo 30s – Demo</h1>
+          <p class="text-xs text-slate-400 -mt-0.5">Educational project • No real money • Offline RNG</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="themeToggle" class="btn bg-card hover:bg-[#1a2340]">🌙/☀️</button>
+        <button id="soundToggle" class="btn bg-card hover:bg-[#1a2340]">🔊 On</button>
+        <button id="resetBtn" class="btn bg-red-500/20 hover:bg-red-500/30 border border-red-500/30">Reset</button>
+      </div>
+    </header><!-- Top Row: Balance + Timer + Period -->
+<section class="grid lg:grid-cols-3 gap-4 mt-4">
+  <div class="rounded-3xl bg-card p-4 sm:p-5 shadow-soft">
+    <div class="flex items-center justify-between">
+      <span class="text-slate-400">Balance</span>
+      <button id="claimBonus" class="text-xs px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30">Daily +1000</button>
+    </div>
+    <div class="mt-3 text-3xl font-extrabold" id="balance">0</div>
+    <div class="mt-3 flex flex-wrap gap-2" id="chipRow">
+      <!-- Chips injected by JS -->
+    </div>
+  </div>
+  <div class="rounded-3xl bg-card p-4 sm:p-5 shadow-soft grid place-items-center">
+    <div class="text-center">
+      <p class="text-slate-400">Current Period</p>
+      <div class="text-2xl font-bold mt-1" id="periodId">—</div>
+      <div class="mt-4">
+        <div class="text-slate-400">Time Left</div>
+        <div class="text-4xl font-black tracking-wider" id="countdown">30.0s</div>
+        <p class="text-xs text-slate-500 mt-1">Bets lock at 0s. Result rolls & next period starts automatically.</p>
+      </div>
+    </div>
+  </div>
+  <div class="rounded-3xl bg-card p-4 sm:p-5 shadow-soft">
+    <div class="flex items-center justify-between">
+      <span class="text-slate-400">Result (Last Period)</span>
+      <button id="exportCSV" class="text-xs px-3 py-1 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 hover:bg-sky-500/30">Export CSV</button>
+    </div>
+    <div class="mt-3 flex items-center gap-3">
+      <div id="lastBall" class="w-14 h-14 rounded-full grid place-items-center text-2xl font-black bg-slate-700">—</div>
+      <div id="lastMeta" class="text-sm text-slate-300">
+        <div>Color: <span id="lastColor">—</span></div>
+        <div>Size: <span id="lastSize">—</span> • Parity: <span id="lastParity">—</span></div>
+      </div>
+    </div>
+    <div class="mt-4">
+      <div class="text-slate-400 text-sm">Provably-Fair Seeds</div>
+      <div class="mt-1 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-slate-400 break-all">
+        <div>Client: <span id="clientSeed"></span></div>
+        <div>Server: <span id="serverSeed"></span></div>
+        <div>Nonce: <span id="nonce"></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Bet Panels -->
+<section class="grid lg:grid-cols-3 gap-4 mt-4">
+  <!-- Colors -->
+  <div class="rounded-3xl bg-card p-4 sm:p-5 shadow-soft">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="font-bold text-lg">Color</h2>
+      <span class="text-xs text-slate-400">Payout: Red/Green 2x • Violet 4.5x*</span>
+    </div>
+    <div class="grid grid-cols-3 gap-3">
+      <button data-bet-type="color" data-bet-opt="red" class="btn bg-red-500/20 border border-red-500/40 hover:bg-red-500/30">Red</button>
+      <button data-bet-type="color" data-bet-opt="green" class="btn bg-emerald-500/20 border border-emerald-500/40 hover:bg-emerald-500/30">Green</button>
+      <button data-bet-type="color" data-bet-opt="violet" class="btn bg-violet-500/20 border border-violet-500/40 hover:bg-violet-500/30">Violet</button>
+    </div>
+    <p class="text-[11px] text-slate-500 mt-2">* If result is 0 or 5 (Violet) and you bet Red or Green, half-win 1.5x is applied.</p>
+  </div>
+
+  <!-- Size & Parity -->
+  <div class="rounded-3xl bg-card p-4 sm:p-5 shadow-soft">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="font-bold text-lg">Size & Parity</h2>
+      <span class="text-xs text-slate-400">Payout: 2x</span>
+    </div>
+    <div class="grid grid-cols-4 gap-3">
+      <button data-bet-type="size" data-bet-opt="small" class="btn bg-slate-600/40 hover:bg-slate-600/60">Small (0–4)</button>
+      <button data-bet-type="size" data-bet-opt="big" class="btn bg-slate-600/40 hover:bg-slate-600/60">Big (5–9)</button>
+      <button data-bet-type="parity" data-bet-opt="odd" class="btn bg-slate-600/40 hover:bg-slate-600/60">Odd</button>
+      <button data-bet-type="parity" data-bet-opt="even" class="btn bg-slate-600/40 hover:bg-slate-600/60">Even</button>
+    </div>
+  </div>
+
+  <!-- Numbers -->
+  <div class="rounded-3xl bg-card p-4 sm:p-5 shadow-soft">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="font-bold text-lg">Number</h2>
+      <span class="text-xs text-slate-400">Payout: 9x</span>
+    </div>
+    <div class="grid grid-cols-5 gap-2">
+      <!-- Numbers 0-9 -->
+      <script>
+        // rendered later
+      </script>
+    </div>
+    <div id="numberBtns" class="grid grid-cols-5 gap-2 mt-2"></div>
+  </div>
+</section>
+
+<!-- Active Bets -->
+<section class="mt-4 grid lg:grid-cols-3 gap-4">
+  <div class="rounded-3xl bg-card p-4 sm:p-5 shadow-soft lg:col-span-2">
+    <div class="flex items-center justify-between">
+      <h2 class="font-bold text-lg">Active Bets (This Period)</h2>
+      <button id="clearBets" class="text-xs px-3 py-1 rounded-full bg-yellow-500/20 text-yellow-300 border border-yellow-500/30 hover:bg-yellow-500/30">Clear</button>
+    </div>
+    <div id="betsList" class="mt-3 grid gap-2 max-h-60 overflow-auto no-scrollbar text-sm"></div>
+  </div>
+  <div class="rounded-3xl bg-card p-4 sm:p-5 shadow-soft">
+    <div class="flex items-center justify-between">
+      <h2 class="font-bold text-lg">History</h2>
+      <div class="text-xs text-slate-400">Latest 30</div>
+    </div>
+    <div id="history" class="mt-3 grid grid-cols-6 sm:grid-cols-10 gap-2 text-xs"></div>
+  </div>
+</section>
+
+<!-- Footer Note -->
+<footer class="text-[11px] text-slate-500 mt-6 text-center">
+  Demo for education only. RNG is local & provably-fair (seeded). No real currency. Use responsibly.
+</footer>
+
+  </div>  <!-- Sounds --><audio id="snd-tick" preload="auto" src="https://cdn.jsdelivr.net/gh/naptha/tinyfiles@master/sfx/pop1.mp3"></audio> <audio id="snd-lock" preload="auto" src="https://cdn.jsdelivr.net/gh/naptha/tinyfiles@master/sfx/click3.mp3"></audio> <audio id="snd-win" preload="auto" src="https://cdn.jsdelivr.net/gh/naptha/tinyfiles@master/sfx/powerup4.mp3"></audio> <audio id="snd-lose" preload="auto" src="https://cdn.jsdelivr.net/gh/naptha/tinyfiles@master/sfx/error2.mp3"></audio>
+
+  <script>
+    // -----------------------------
+    // UTILITIES
+    // -----------------------------
+    const $ = (q) => document.querySelector(q);
+    const $$ = (q) => Array.from(document.querySelectorAll(q));
+    const fmt = (n) => new Intl.NumberFormat().format(n);
+
+    const store = {
+      get k(){ return 'wingo_demo_state_v1' },
+      load(){ try{ return JSON.parse(localStorage.getItem(this.k)) || null }catch{ return null } },
+      save(data){ localStorage.setItem(this.k, JSON.stringify(data)) },
+      clear(){ localStorage.removeItem(this.k) }
+    }
+
+    function rng(seed) {
+      // Mulberry32 RNG for deterministic fairness
+      let t = seed >>> 0;
+      return function(){
+        t += 0x6D2B79F5;
+        let r = Math.imul(t ^ t >>> 15, 1 | t);
+        r ^= r + Math.imul(r ^ r >>> 7, 61 | r);
+        return ((r ^ r >>> 14) >>> 0) / 4294967296;
+      }
+    }
+
+    function sha256(str){
+      // Simple async sha256 using SubtleCrypto
+      const enc = new TextEncoder();
+      return crypto.subtle.digest('SHA-256', enc.encode(str)).then(buf =>
+        Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('')
+      );
+    }
+
+    // -----------------------------
+    // GAME CONSTANTS
+    // -----------------------------
+    const PERIOD_SECONDS = 30; // 30s WinGo
+    const PAYOUTS = {
+      color: { red: 2, green: 2, violet: 4.5, halfOnViolet: 1.5 },
+      size: { small: 2, big: 2 },
+      parity: { odd: 2, even: 2 },
+      number: 9
+    };
+
+    const COLOR_MAP = {
+      // Standard WinGo mapping: 0/5 => Violet; 1,3,7,9 => Green; 2,4,6,8 => Red
+      toColor(n){
+        if(n === 0 || n === 5) return 'violet';
+        if([1,3,7,9].includes(n)) return 'green';
+        return 'red';
+      },
+      class(c){
+        return c==='red' ? 'bg-red-500' : c==='green' ? 'bg-emerald-500' : 'bg-violet-500';
+      },
+      name(c){ return c.charAt(0).toUpperCase() + c.slice(1) }
+    }
+
+    const dice = {
+      clientSeed: '',
+      serverSeed: '',
+      nonce: 0,
+      makeSeeds(){
+        this.clientSeed = Math.random().toString(36).slice(2);
+        this.serverSeed = Math.random().toString(36).slice(2);
+        this.nonce = 0;
+        updateSeedsUI();
+      },
+      async roll(){
+        // Provably fair: hash(server+client+nonce) -> int -> 0-9
+        const preimage = `${this.serverSeed}|${this.clientSeed}|${this.nonce}`;
+        const h = await sha256(preimage);
+        // take first 8 hex -> int
+        const x = parseInt(h.slice(0,8), 16);
+        const n = x % 10;
+        this.nonce++;
+        return { number: n, hash: h };
+      }
+    }
+
+    // -----------------------------
+    // STATE
+    // -----------------------------
+    const state = {
+      balance: 10000,
+      chips: [10, 50, 100, 500, 1000, 5000],
+      chipIndex: 1,
+      periodId: 0,
+      bets: [], // {type, opt, amount}
+      history: [] // {periodId, number, color, size, parity, hash}
+    }
+
+    // -----------------------------
+    // INIT UI
+    // -----------------------------
+    function init() {
+      const saved = store.load();
+      if(saved) Object.assign(state, saved);
+      else dice.makeSeeds();
+      if(!state.clientSeed || !state.serverSeed) dice.makeSeeds();
+
+      renderBalance();
+      renderChips();
+      renderNumbers();
+      renderBets();
+      renderHistory();
+
+      // Controls
+      $('#themeToggle').addEventListener('click', toggleTheme);
+      $('#soundToggle').addEventListener('click', toggleSound);
+      $('#resetBtn').addEventListener('click', () => { store.clear(); location.reload() });
+      $('#clearBets').addEventListener('click', () => { state.bets = []; renderBets(); save(); });
+      $('#claimBonus').addEventListener('click', () => { state.balance += 1000; renderBalance(); save(); flash($('#balance')) });
+      $('#exportCSV').addEventListener('click', exportCSV);
+
+      startLoop();
+    }
+
+    function updateSeedsUI(){
+      $('#clientSeed').textContent = dice.clientSeed;
+      $('#serverSeed').textContent = dice.serverSeed;
+      $('#nonce').textContent = String(dice.nonce);
+      save();
+    }
+
+    function renderBalance(){ $('#balance').textContent = fmt(state.balance) }
+
+    function renderChips(){
+      const row = $('#chipRow'); row.innerHTML = '';
+      state.chips.forEach((v, i)=>{
+        const b = document.createElement('button');
+        b.className = `chip ${i===state.chipIndex? 'bg-accent/30 border-accent/40' : 'bg-slate-600/40 border-slate-500/30 hover:bg-slate-600/60'}`;
+        b.textContent = fmt(v);
+        b.onclick = ()=>{ state.chipIndex=i; renderChips(); };
+        row.appendChild(b);
+      })
+    }
+
+    function renderNumbers(){
+      const wrap = $('#numberBtns'); wrap.innerHTML='';
+      for(let n=0;n<=9;n++){
+        const b = document.createElement('button');
+        b.className = 'btn bg-slate-600/40 hover:bg-slate-600/60';
+        b.textContent = n;
+        b.dataset.betType = 'number';
+        b.dataset.betOpt = String(n);
+        b.onclick = onBetClick;
+        wrap.appendChild(b);
+      }
+      // attach listeners for color/size/parity buttons
+      $$('[data-bet-type]').forEach(el=> el.addEventListener('click', onBetClick));
+    }
+
+    function onBetClick(e){
+      const el = e.currentTarget;
+      const type = el.dataset.betType;
+      const opt = el.dataset.betOpt;
+      const amt = state.chips[state.chipIndex];
+      if(state.balance < amt) return toast('Insufficient balance');
+      state.balance -= amt;
+      state.bets.push({ type, opt, amount: amt });
+      renderBalance();
+      renderBets();
+      save();
+      tick();
+    }
+
+    function renderBets(){
+      const list = $('#betsList'); list.innerHTML='';
+      if(!state.bets.length){ list.innerHTML = '<div class="text-slate-500">No bets yet. Pick an option above.</div>'; return }
+      state.bets.forEach((b, idx)=>{
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between gap-2 bg-slate-700/30 rounded-xl px-3 py-2';
+        const label = `${b.type.toUpperCase()} → ${b.opt.toUpperCase()} × ${fmt(b.amount)}`;
+        const payout = expectedPayoutText(b);
+        div.innerHTML = `<div><div class="font-semibold">${label}</div><div class="text-[11px] text-slate-400">${payout}</div></div>`;
+        const rm = document.createElement('button');
+        rm.className = 'text-xs px-2 py-1 rounded-lg bg-red-500/20 border border-red-500/30 hover:bg-red-500/30';
+        rm.textContent = 'Remove';
+        rm.onclick = ()=>{ state.balance += b.amount; state.bets.splice(idx,1); renderBets(); renderBalance(); save(); };
+        div.appendChild(rm);
+        list.appendChild(div);
+      })
+    }
+
+    function expectedPayoutText(b){
+      if(b.type==='color'){
+        const mult = b.opt==='violet'?PAYOUTS.color.violet:PAYOUTS.color.red; // red/green same 2x
+        return `${b.opt==='violet'?'4.5x':'2x'} potential (Violet half-win 1.5x for Red/Green)`;
+      }
+      if(b.type==='number') return '9x potential';
+      if(b.type==='size' || b.type==='parity') return '2x potential';
+      return '';
+    }
+
+    function renderHistory(){
+      const wrap = $('#history'); wrap.innerHTML='';
+      state.history.slice(-30).reverse().forEach(h=>{
+        const dot = document.createElement('div');
+        dot.className = 'rounded-xl p-2 bg-slate-700/40 text-center';
+        dot.innerHTML = `<div class="text-sm font-bold">${h.number}</div><div class="text-[10px] ${COLOR_MAP.class(h.color)} rounded-full px-1">${COLOR_MAP.name(h.color)}</div>`;
+        wrap.appendChild(dot);
+      })
+    }
+
+    function save(){
+      store.save({
+        ...state,
+        clientSeed: dice.clientSeed,
+        serverSeed: dice.serverSeed,
+        nonce: dice.nonce
+      });
+    }
+
+    // -----------------------------
+    // TIMER + ROUND LOOP
+    // -----------------------------
+    let startTime = performance.now();
+    let timeLeft = PERIOD_SECONDS;
+    let running = false;
+    let soundOn = true;
+
+    function startLoop(){
+      // recover seeds from saved
+      const saved = store.load();
+      if(saved){
+        dice.clientSeed = saved.clientSeed || dice.clientSeed;
+        dice.serverSeed = saved.serverSeed || dice.serverSeed;
+        dice.nonce = saved.nonce || 0;
+        updateSeedsUI();
+      }
+
+      newPeriod();
+      running = true;
+      requestAnimationFrame(loop);
+    }
+
+    function loop(ts){
+      if(!running) return;
+      const dt = (ts - startTime) / 1000;
+      startTime = ts;
+      timeLeft -= dt;
+      if(timeLeft < 0){ timeLeft = 0 }
+      $('#countdown').textContent = timeLeft.toFixed(1) + 's';
+      if(soundOn && Math.floor(timeLeft) !== Math.floor(timeLeft+dt) && timeLeft>0 && timeLeft<=10) $('#snd-tick').play().catch(()=>{});
+
+      if(timeLeft<=0){
+        running = false;
+        lockBets();
+        settle().then(()=>{ nextPeriod(); });
+      } else {
+        requestAnimationFrame(loop);
+      }
+    }
+
+    function newPeriod(){
+      state.periodId = Date.now();
+      $('#periodId').textContent = state.periodId;
+      timeLeft = PERIOD_SECONDS;
+      startTime = performance.now();
+      $('#countdown').classList.remove('text-red-400');
+    }
+
+    function lockBets(){
+      $('#countdown').classList.add('text-red-400');
+      $('#snd-lock').play().catch(()=>{});
+    }
+
+    async function settle(){
+      // roll number
+      const { number, hash } = await dice.roll();
+      const color = COLOR_MAP.toColor(number);
+      const size = number<=4? 'small':'big';
+      const parity = number%2? 'odd':'even';
+
+      // show result ball
+      const ball = $('#lastBall');
+      ball.textContent = number;
+      ball.className = `w-14 h-14 rounded-full grid place-items-center text-2xl font-black ${COLOR_MAP.class(color)}`;
+      $('#lastColor').textContent = COLOR_MAP.name(color);
+      $('#lastSize').textContent = size.toUpperCase();
+      $('#lastParity').textContent = parity.toUpperCase();
+
+      // compute winnings
+      let net = 0;
+      state.bets.forEach(b=>{
+        if(b.type==='color'){
+          if(b.opt==='violet' && color==='violet') net += b.amount * PAYOUTS.color.violet;
+          else if((b.opt==='red' || b.opt==='green')){
+            if(color==='violet') net += b.amount * PAYOUTS.color.halfOnViolet; // half-win
+            else if(b.opt===color) net += b.amount * PAYOUTS.color.red; // 2x
+          }
+        }
+        if(b.type==='size' && ((b.opt==='small' && size==='small') || (b.opt==='big' && size==='big'))){
+          net += b.amount * PAYOUTS.size.small;
+        }
+        if(b.type==='parity' && ((b.opt==='odd' && parity==='odd') || (b.opt==='even' && parity==='even'))){
+          net += b.amount * PAYOUTS.parity.odd;
+        }
+        if(b.type==='number' && Number(b.opt)===number){
+          net += b.amount * PAYOUTS.number;
+        }
+      })
+
+      // finalize
+      if(net>0){ state.balance += net; if(soundOn) $('#snd-win').play().catch(()=>{}); toast(`You won ${fmt(net)}!`) }
+      else { if(soundOn) $('#snd-lose').play().catch(()=>{}); toast('Better luck next round!') }
+
+      state.history.push({ periodId: state.periodId, number, color, size, parity, hash });
+      if(state.history.length>200) state.history.shift();
+
+      renderHistory();
+      renderBalance();
+      state.bets = [];
+      renderBets();
+      save();
+      updateSeedsUI();
+    }
+
+    function nextPeriod(){
+      newPeriod();
+      running = true;
+      requestAnimationFrame(loop);
+    }
+
+    // -----------------------------
+    // THEME + SOUND + TOAST + EXPORT
+    // -----------------------------
+    function toggleTheme(){
+      document.documentElement.classList.toggle('light');
+      if(document.documentElement.classList.contains('light')){
+        document.body.classList.remove('bg-bgdark','text-slate-100');
+        document.body.classList.add('bg-white','text-slate-900');
+      } else {
+        document.body.classList.add('bg-bgdark','text-slate-100');
+        document.body.classList.remove('bg-white','text-slate-900');
+      }
+    }
+    function toggleSound(){
+      soundOn = !soundOn; $('#soundToggle').textContent = soundOn? '🔊 On':'🔇 Off';
+    }
+
+    function toast(msg){
+      const t = document.createElement('div');
+      t.className = 'fixed left-1/2 -translate-x-1/2 bottom-6 bg-black/70 text-white px-4 py-2 rounded-xl shadow-soft';
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(()=> t.remove(), 1500);
+    }
+
+    function flash(el){ el.animate([{opacity:1},{opacity:0.2},{opacity:1}],{duration:600}) }
+
+    function exportCSV(){
+      const rows = [
+        ['periodId','number','color','size','parity','hash'],
+        ...state.history.map(h=>[h.periodId,h.number,h.color,h.size,h.parity,h.hash])
+      ];
+      const csv = rows.map(r=>r.join(',')).join('\n');
+      const blob = new Blob([csv], {type:'text/csv'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'wingo_history.csv'; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // boot
+    window.addEventListener('load', init);
+  </script></body>
+</html>
